@@ -1,0 +1,208 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage{cite}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{url}
+
+\begin{document}
+
+% --------------------------------------------------------
+% TITLE
+% --------------------------------------------------------
+\title{Surface Normal Reconstruction of Curved Mirrors from Specular Flow\\
+{\large Rice University MECE Capstone Project, Spring 2026}}
+
+\author{
+    \IEEEauthorblockN{Chen-En Lin}
+    \IEEEauthorblockA{
+        Department of Electrical \& Computer Engineering\\
+        Rice University, Houston, Texas\\
+        cl307@rice.edu
+    }
+}
+
+\maketitle
+
+% --------------------------------------------------------
+% ABSTRACT
+% --------------------------------------------------------
+\begin{abstract}
+Reconstructing the surface geometry of a mirror is challenging because their appearance depends entirely on the surrounding environment and carries no stable visual features. This work exploits specular flow — the motion of reflected features observed as the camera moves — as a signal for recovering surface normals of curved mirrors. We build a physically-based simulation pipeline that generates diverse curved mirror surfaces under controlled conditions, and extracts ground truth surface normals for supervision. Reflection motion across multiple camera positions is encoded as a compact feature vector, which a lightweight neural network is trained to map to surface normals. Results demonstrate that the pipeline reliably generates training data across a large set of mirror surfaces, establishing the foundation for learning-based mirror surface reconstruction.
+\end{abstract}
+
+% --------------------------------------------------------
+% INTRODUCTION
+% --------------------------------------------------------
+\section{Introduction}
+Recovering the geometry of mirror surfaces from their reflections is a long-standing challenge in computer vision. Since the appearance of a mirror is entirely determined by the surrounding environment, it changes completely with viewpoint and carries no stable visual features that standard reconstruction methods can exploit.
+One promising signal is specular flow --- the motion of reflected features observed as the camera moves. This motion is directly governed by the local surface shape at each reflection point, which means that how a reflection moves encodes information about the underlying geometry. However, extracting the surface shape analytically from specular flow is difficult in practice, as it is sensitive to noise and requires precise knowledge of the scene.
+Our project aims to recover the full surface geometry of curved mirrors from specular flow using a learning-based approach. As a first step toward this goal, this work focuses on surface normal estimation --- recovering the orientation of the mirror surface at sampled points --- which forms the foundation for full surface reconstruction. We build a physically-based simulation pipeline to generate diverse labeled training data, encode camera-induced reflection motion as compact flow features, and train a neural network to map these features to surface normals. This work represents the current stage of an ongoing project, with dense surface reconstruction planned for future work.
+
+\section{Methods}
+
+We present a three-stage pipeline for surface normal reconstruction 
+from specular flow: data generation, flow feature extraction, and 
+surface normal estimation.
+
+\subsection{Data Generation}
+To simplify the problem in the current stage, we adopt a controlled 
+setup with several fixed assumptions that we plan to relax in future 
+work. The scene consists of a curved mirror surface facing a fixed 
+camera, with a 3$\times$3 grid of uniquely colored dot spheres 
+placed in the background as trackable reflection features. The camera 
+follows a fixed star trajectory --- a center position plus several 
+radial positions --- with all camera parameters known in advance. The 
+mirror geometry is procedurally generated from a diverse set of 
+heightmaps to ensure the training data covers a wide range of surface 
+shapes. For each heightmap, the scene is rendered at each camera 
+position and ground truth surface normals are extracted from the known 
+geometry. Figure~\ref{fig:render} shows an example rendered frame 
+from the simulation.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\columnwidth]{render.png}
+    \caption{Example rendered frame from the simulation, showing the 
+    curved mirror reflecting the colored dot spheres.}
+    \label{fig:render}
+\end{figure}
+
+Figure~\ref{fig:dots} shows the 3$\times$3 colored dot grid used as 
+reflection features, and Figure~\ref{fig:scene} shows a bird's eye 
+view of the simulation scene.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.6\columnwidth]{grid.png}
+    \caption{3$\times$3 grid of uniquely colored dot spheres placed 
+    on the scene wall. Colors are chosen to be well-separated in hue 
+    space for reliable detection.}
+    \label{fig:dots}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\columnwidth]{scene.png}
+    \caption{Bird's eye view of the simulation scene. The camera 
+    follows a star trajectory around the center position. Reflection 
+    rays travel from the camera to the mirror and back to the scene wall.}
+    \label{fig:scene}
+\end{figure}
+
+\subsection{Flow Feature Extraction}
+
+For each rendered sequence, the position of each reflected dot is 
+detected in every frame using color segmentation. The displacement 
+of each dot between the center frame and each star frame is computed 
+and encoded as a fixed-length feature vector capturing the direction 
+and magnitude of motion across all camera positions. This feature 
+vector serves as the input to the normal estimation network. In the 
+current stage, tracking is simplified by using uniquely colored dots 
+under controlled lighting, allowing reliable detection via color 
+segmentation alone. This allows the work to focus on the core problem 
+of mapping reflection motion to surface normals, with more robust 
+tracking methods planned for future work.
+
+\subsection{Surface Normal Estimation}
+
+A lightweight neural network is trained to map the flow feature vector 
+of each tracked point to the surface normal at the corresponding mirror 
+location. The network is trained using ground truth normals extracted 
+during data generation as supervision, with the dataset split by mirror 
+surface identity to ensure the model is evaluated on unseen surfaces.
+
+\vspace{5pt}
+\section{Results}
+
+The data generation pipeline has been fully implemented and verified. 
+The simulation environment successfully renders multi-view sequences 
+across a diverse set of procedurally generated mirror surfaces, with 
+ground truth surface normals extracted for each heightmap.
+
+Figure~\ref{fig:flow} shows the extracted specular flow vectors for 
+a single mirror surface. Each dot has 8 flow vectors corresponding to 
+the 8 star camera positions. The vectors vary in both direction and 
+magnitude across dots, reflecting the difference in local surface 
+orientation at each reflection point --- dots reflecting off more 
+tilted regions of the mirror produce larger and more deflected 
+displacements compared to dots near flatter regions.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\columnwidth]{flow.png}
+    \caption{Specular flow vectors for 9 tracked dots on a single 
+    mirror surface. Each dot has 8 arrows corresponding to the 8 
+    star camera positions. Vectors are scaled for visibility.}
+    \label{fig:flow}
+\end{figure}
+
+Neural network training is currently in progress. The dataset 
+generation pipeline is being finalized and the network architecture 
+is being refined. Full training and evaluation results will be 
+reported in future work.
+
+\vspace{5pt}
+\section{Discussion}
+
+The results demonstrate that the proposed pipeline reliably generates 
+labeled training data for surface normal estimation from specular flow. 
+The simulation environment produces consistent multi-view sequences 
+across diverse mirror surfaces, and the flow vectors respond correctly 
+to both camera motion and local surface geometry.
+
+In the current stage, several simplifying assumptions are made that 
+limit generalizability:
+
+\begin{itemize}
+    \item \textbf{Fixed camera position and trajectory:} Both the 
+    camera position and star trajectory are fixed and known in advance, 
+    meaning the learned mapping is specific to this capture setup. 
+    Future work will incorporate camera parameters as additional input 
+    to the network and vary the trajectory during training to generalize 
+    across different capture configurations.
+
+    \item \textbf{Controlled dot pattern:} Feature tracking relies on 
+    uniquely colored dots under controlled lighting, which simplifies 
+    detection but is not practical in real-world scenarios. Future work 
+    will replace this with general feature tracking methods such as 
+    CoTracker~\cite{cotracker}, removing the need for a controlled dot 
+    pattern.
+
+    \item \textbf{Known mirror pose:} The mirror is assumed to be 
+    roughly upright and facing the camera. Estimating mirror pose from 
+    the image is a separate problem not addressed in this work and will 
+    be considered in future work.
+\end{itemize}
+
+Neural network training and full quantitative evaluation remain as 
+immediate next steps. Once training is complete, the predicted normals 
+will be integrated via Poisson reconstruction to recover the full 
+mirror surface shape, completing the end-to-end pipeline.
+
+\section{Acknowledgements}
+The author would like to thank Professor Boominathan for providing guidance, support, and feedback throughout this project.
+
+\section{CRediT Author Statement}
+This work has a single author. 
+\begin{itemize}
+\item \textbf{Chen-En Lin:} Conceptualization, Methodology, Software, 
+Validation, Investigation, Writing -- Original Draft, 
+Writing -- Review \& Editing, Visualization.
+\end{itemize}
+
+\begin{thebibliography}{1}
+
+\bibitem{specularflow}
+V. Boominathan, ``refl-geom-NN,''
+GitHub repository, 2025. (Private repository)
+
+
+\bibitem{cotracker}
+N. Karaev, I. Rocco, B. Graham, N. Neverova, A. Vedaldi, and C. Rupprecht,
+``CoTracker: It is Better to Track Together,''
+\textit{arXiv preprint arXiv:2307.07635}, 2023.
+
+\end{thebibliography}
+
+\end{document}
